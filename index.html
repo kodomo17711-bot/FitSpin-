@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FitSpin - วงล้อฟิตเนสสุดสนุก</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#6366f1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #ec4899;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f8fafc;
+        }
+
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { margin: 0; padding: 0; background-color: var(--bg); color: var(--text); padding-bottom: 70px; }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            padding: 20px 15px; border-radius: 0 0 20px 20px; text-align: center;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+        .header h1 { margin: 0; font-size: 24px; font-weight: 800; }
+        .stats-bar { display: flex; justify-content: space-around; margin-top: 15px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 12px; }
+        .stat-item { font-size: 13px; }
+        .stat-item b { font-size: 16px; color: #facc15; display: block; }
+
+        .container { padding: 15px; max-width: 500px; margin: 0 auto; }
+        .card { background: var(--card-bg); border-radius: 16px; padding: 20px; margin-bottom: 15px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+
+        .wheel-container { position: relative; width: 260px; height: 260px; margin: 0 auto 15px; }
+        #canvas { width: 100%; height: 100%; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 20px rgba(236, 72, 153, 0.4); }
+        .arrow { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; border-top: 25px solid #facc15; z-index: 10; }
+
+        .btn-spin { background: linear-gradient(90deg, #ec4899, #8b5cf6); color: white; border: none; padding: 12px 35px; border-radius: 25px; font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(236, 72, 153, 0.4); transition: transform 0.1s; }
+        .btn-spin:active { transform: scale(0.95); }
+        .btn-action { background: #22c55e; color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+
+        #result-box { display: none; margin-top: 15px; border-top: 1px solid #334155; padding-top: 15px; }
+        .timer-display { font-size: 36px; font-weight: bold; color: #38bdf8; margin: 10px 0; }
+
+        .quest-item { display: flex; justify-content: space-between; align-items: center; background: #334155; padding: 10px 15px; border-radius: 8px; margin-bottom: 8px; font-size: 14px; }
+        
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card-bg); display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #334155; }
+        .nav-item { color: #94a3b8; border: none; background: none; font-size: 12px; cursor: pointer; text-align: center; }
+        .nav-item.active { color: var(--secondary); font-weight: bold; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🎡 FitSpin</h1>
+        <div class="stats-bar">
+            <div class="stat-item">เลเวล <b id="user-level">1</b></div>
+            <div class="stat-item">คะแนน (EXP) <b id="user-exp">0</b></div>
+            <div class="stat-item">ท่าที่ทำสำเร็จ <b id="user-count">0</b></div>
+        </div>
+    </div>
+
+    <div class="container">
+        
+        <div id="tab-wheel" class="tab-content active">
+            <div class="card">
+                <div class="wheel-container">
+                    <div class="arrow"></div>
+                    <canvas id="canvas" width="300" height="300"></canvas>
+                </div>
+                <button class="btn-spin" onclick="spinWheel()">หมุนเลย! 🎯</button>
+
+                <div id="result-box">
+                    <h3 id="res-title" style="color: #facc15; margin: 0;">-</h3>
+                    <p id="res-detail" style="margin: 5px 0;">-</p>
+                    <div id="timer-sec" style="display:none;">
+                        <div class="timer-display" id="timer">00</div>
+                        <button class="btn-action" onclick="startTimer()">เริ่มจับเวลา ⏱️</button>
+                    </div>
+                    <button class="btn-action" id="btn-finish" style="background: #3b82f6; margin-top: 10px;" onclick="completeTask()">ทำเสร็จแล้ว! (+50 EXP) ✨</button>
+                </div>
+            </div>
+
+            <div class="card" style="text-align: left;">
+                <h3 style="margin-top:0; font-size: 16px; color: #38bdf8;">📅 ภารกิจประจำวัน (Daily Quests)</h3>
+                <div class="quest-item">
+                    <span>หมุนวงล้อครบ 3 ครั้ง</span>
+                    <b style="color: #4ade80;" id="q1-status">0/3</b>
+                </div>
+                <div class="quest-item">
+                    <span>สะสมเวลา Plank ครบ 60 วินาที</span>
+                    <b style="color: #4ade80;">0/60s</b>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-guide" class="tab-content">
+            <div class="card" style="text-align: left;">
+                <h3 style="margin-top:0; color: #ec4899;">💡 แนะนำท่าออกกำลังกาย</h3>
+                <div style="margin-bottom: 15px;">
+                    <b>1. Push-up (วิดพื้น)</b>
+                    <p style="font-size: 12px; color: #94a3b8; margin: 3px 0;">ช่วยเพิ่มความแข็งแรงของหน้าอก ไหล่ และหลังแขน เกร็งลำตัวให้ตรงขณะยกตัวขึ้นลง</p>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <b>2. Squat (สควอท)</b>
+                    <p style="font-size: 12px; color: #94a3b8; margin: 3px 0;">บริหารกล้ามเนื้อต้นขาและสะโพก ย่อตัวลงเหมือนกำลังนั่งเก้าอี้ เข่าไม่เลยปลายเท้า</p>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <b>3. Plank (แพลงก์)</b>
+                    <p style="font-size: 12px; color: #94a3b8; margin: 3px 0;">เกร็งหน้าท้องและแกนกลางลำตัว วางข้อศอกแนบกับพื้น ห้ามแอ่นหลัง</p>
+                </div>
+                <div>
+                    <b>4. Jumping Jack (กระโดดตบ)</b>
+                    <p style="font-size: 12px; color: #94a3b8; margin: 3px 0;">คาร์ดิโอสร้างความฟิต กระโดดแยกขาพร้อมยกมือขึ้นเหนือศีรษะ</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-stats" class="tab-content">
+            <div class="card">
+                <h3 style="margin-top:0; color: #facc15;">📊 สถิติของคุณ</h3>
+                <p>ระดับปัจจุบัน: <b id="stat-level-text" style="color: #ec4899;">Level 1</b></p>
+                <p>คะแนนรวม: <b id="stat-exp-text">0</b> EXP</p>
+                <p>จำนวนท่าที่ทำเสร็จแล้ว: <b id="stat-count-text">0</b> ครั้ง</p>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="nav-bar">
+        <button class="nav-item active" onclick="switchTab('tab-wheel', this)">🎡<br>วงล้อสุ่ม</button>
+        <button class="nav-item" onclick="switchTab('tab-guide', this)">💡<br>วิธีทำท่า</button>
+        <button class="nav-item" onclick="switchTab('tab-stats', this)">📊<br>สถิติ</button>
+    </div>
+
+<script>
+    const tasks = [
+        { name: "Push-up", type: "count", value: 10, color: "#ef4444" },
+        { name: "Squat", type: "count", value: 15, color: "#3b82f6" },
+        { name: "Plank", type: "time", value: 30, color: "#10b981" },
+        { name: "Jumping Jack", type: "count", value: 20, color: "#f59e0b" },
+        { name: "Rest (พัก 1 นาที)", type: "rest", value: 0, color: "#8b5cf6" },
+        { name: "Lunge", type: "count", value: 12, color: "#ec4899" }
+    ];
+
+    let userExp = parseInt(localStorage.getItem('fitspin_exp')) || 0;
+    let userCount = parseInt(localStorage.getItem('fitspin_count')) || 0;
+    let currentTask = null;
+    let timerInterval = null;
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const numSegments = tasks.length;
+    const anglePerSegment = (2 * Math.PI) / numSegments;
+
+    function drawWheel() {
+        tasks.forEach((task, i) => {
+            const angle = i * anglePerSegment;
+            ctx.beginPath();
+            ctx.fillStyle = task.color;
+            ctx.moveTo(150, 150);
+            ctx.arc(150, 150, 150, angle, angle + anglePerSegment);
+            ctx.lineTo(150, 150);
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(150, 150);
+            ctx.rotate(angle + anglePerSegment / 2);
+            ctx.textAlign = "right";
+            ctx.fillStyle = "white";
+            ctx.font = "bold 14px sans-serif";
+            ctx.fillText(task.name, 130, 5);
+            ctx.restore();
+        });
+    }
+    drawWheel();
+
+    let currentRotation = 0;
+    function spinWheel() {
+        document.getElementById('result-box').style.display = 'none';
+        const randomExtraDegree = Math.floor(Math.random() * 360) + 1440;
+        currentRotation += randomExtraDegree;
+        
+        canvas.style.transition = "transform 4s cubic-bezier(0.15, 0.99, 0.35, 1)";
+        canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+        setTimeout(() => {
+            const actualDegree = currentRotation % 360;
+            const index = Math.floor((360 - (actualDegree % 360)) / (360 / numSegments)) % numSegments;
+            showResult(tasks[index]);
+        }, 4000);
+    }
+
+    function showResult(task) {
+        currentTask = task;
+        document.getElementById('result-box').style.display = 'block';
+        document.getElementById('res-title').innerText = task.name;
+        
+        const timerBox = document.getElementById('timer-sec');
+        const btnFinish = document.getElementById('btn-finish');
+
+        if (task.type === "count") {
+            document.getElementById('res-detail').innerText = `ภารกิจ: ทำจำนวน ${task.value} ครั้ง!`;
+            timerBox.style.display = 'none';
+            btnFinish.style.display = 'inline-block';
+        } else if (task.type === "time") {
+            document.getElementById('res-detail').innerText = `ภารกิจ: ทำต่อเนื่องเป็นเวลา ${task.value} วินาที!`;
+            document.getElementById('timer').innerText = task.value;
+            timerBox.style.display = 'block';
+            btnFinish.style.display = 'inline-block';
+        } else {
+            document.getElementById('res-detail').innerText = `พักผ่อน จิบน้ำ 1 นาทีแล้วหมุนใหม่นะ!`;
+            timerBox.style.display = 'none';
+            btnFinish.style.display = 'none';
+        }
+    }
+
+    function startTimer() {
+        if (!currentTask || currentTask.type !== "time") return;
+        let timeLeft = currentTask.value;
+        document.getElementById('timer').innerText = timeLeft;
+
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').innerText = timeLeft;
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                alert("⏰ หมดเวลาแล้ว! ยอดเยี่ยมมาก");
+            }
+        }, 1000);
+    }
+
+    function completeTask() {
+        userExp += 50;
+        userCount += 1;
+        localStorage.setItem('fitspin_exp', userExp);
+        localStorage.setItem('fitspin_count', userCount);
+        
+        updateStats();
+        document.getElementById('result-box').style.display = 'none';
+        alert("🎉 ยินดีด้วย! คุณได้รับ +50 EXP");
+    }
+
+    function updateStats() {
+        const level = Math.floor(userExp / 200) + 1;
+        document.getElementById('user-level').innerText = level;
+        document.getElementById('user-exp').innerText = userExp;
+        document.getElementById('user-count').innerText = userCount;
+        
+        document.getElementById('stat-level-text').innerText = "Level " + level;
+        document.getElementById('stat-exp-text').innerText = userExp;
+        document.getElementById('stat-count-text').innerText = userCount;
+
+        document.getElementById('q1-status').innerText = `${Math.min(userCount, 3)}/3`;
+    }
+
+    function switchTab(tabId, btn) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+        
+        document.getElementById(tabId).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    updateStats();
+</script>
+</body>
+</html>
